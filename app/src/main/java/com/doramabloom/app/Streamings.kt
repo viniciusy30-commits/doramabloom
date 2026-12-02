@@ -310,6 +310,9 @@ fun isGifFile(path: String): Boolean {
 /**
  * Exibe um GIF animado sem convertê-lo para JPEG, mantendo a animação original.
  * crop = true preenche a área toda (corta as sobras), como a foto do casal; false mostra inteiro.
+ *
+ * No Android 9+ usa o decodificador moderno (AnimatedImageDrawable), que toca praticamente qualquer GIF.
+ * Nos mais antigos (ou se ele falhar) cai para a classe Movie; se nem ela abrir, mostra o primeiro quadro parado.
  */
 class AnimatedGifView(
     context: Context,
@@ -317,34 +320,130 @@ class AnimatedGifView(
     private val crop: Boolean = false,
     private val radiusDp: Int = 14
 ) : View(context) {
-    private val movie: Movie? = Movie.decodeFile(file.absolutePath)
+    private var anim: Drawable? = null
+    private var movie: Movie? = null
+    private var still: android.graphics.Bitmap? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val startedAt = SystemClock.uptimeMillis()
+    private val clip = Path()
+    private val cb = object : Drawable.Callback {
+        override fun invalidateDrawable(who: Drawable) {
+            postInvalidateOnAnimation()
+        }
+
+        override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {}
+        override fun unscheduleDrawable(who: Drawable, what: Runnable) {}
+    }
 
     init {
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         contentDescription = "GIF animado do casal"
+        loadAnimation()
+    }
+
+    private fun loadAnimation() {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                val src = android.graphics.ImageDecoder.createSource(file)
+                val d = android.graphics.ImageDecoder.decodeDrawable(src) { decoder, info, _ ->
+                    // GIF enorme pesaria na memória: reduz para no máximo ~1080 px
+                    val big = maxOf(info.size.width, info.size.height)
+                    if (big > 1080) {
+                        val k = 1080f / big
+                        decoder.setTargetSize(
+                            (info.size.width * k).toInt().coerceAtLeast(1),
+                            (info.size.height * k).toInt().coerceAtLeast(1)
+                        )
+                    }
+                }
+                d.callback = cb
+                if (d is android.graphics.drawable.AnimatedImageDrawable) {
+                    d.repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE
+                }
+                anim = d
+                return
+            } catch (_: Throwable) {
+                anim = null
+            }
+        }
+        try {
+            movie = Movie.decodeFile(file.absolutePath)
+        } catch (_: Throwable) {
+            movie = null
+        }
+        if (movie != null && movie!!.width() > 0 && movie!!.height() > 0) {
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            return
+        }
+        movie = null
+        try {
+            val o = android.graphics.BitmapFactory.Options()
+            o.inSampleSize = 2
+            still = android.graphics.BitmapFactory.decodeFile(file.absolutePath, o)
+                ?: android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        } catch (_: Throwable) {
+            still = null
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        (anim as? android.graphics.drawable.AnimatedImageDrawable)?.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        (anim as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val m = movie ?: return
-        val duration = m.duration().takeIf { it > 0 } ?: 1000
-        val time = ((SystemClock.uptimeMillis() - startedAt) % duration).toInt()
-        val sx = width.toFloat() / m.width().coerceAtLeast(1)
-        val sy = height.toFloat() / m.height().coerceAtLeast(1)
+        if (width <= 0 || height <= 0) return
+        val a = anim
+        val m = movie
+        val st = still
+        val cw: Int
+        val ch: Int
+        when {
+            a != null -> {
+                cw = a.intrinsicWidth.coerceAtLeast(1)
+                ch = a.intrinsicHeight.coerceAtLeast(1)
+            }
+            m != null -> {
+                cw = m.width().coerceAtLeast(1)
+                ch = m.height().coerceAtLeast(1)
+            }
+            st != null -> {
+                cw = st.width.coerceAtLeast(1)
+                ch = st.height.coerceAtLeast(1)
+            }
+            else -> return
+        }
+        val sx = width.toFloat() / cw
+        val sy = height.toFloat() / ch
         val scale = if (crop) maxOf(sx, sy) else minOf(sx, sy)
-        val w = m.width() * scale
-        val h = m.height() * scale
+        val w = cw * scale
+        val h = ch * scale
         val save = canvas.save()
-        canvas.clipPath(Path().apply {
-            addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), context.dp(radiusDp).toFloat(), context.dp(radiusDp).toFloat(), Path.Direction.CW)
-        })
+        val r = context.dp(radiusDp).toFloat()
+        clip.reset()
+        clip.addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), r, r, Path.Direction.CW)
+        canvas.clipPath(clip)
         canvas.translate((width - w) / 2f, (height - h) / 2f)
         canvas.scale(scale, scale)
-        m.setTime(time)
-        m.draw(canvas, 0f, 0f, paint)
+        when {
+            a != null -> {
+                a.setBounds(0, 0, cw, ch)
+                a.draw(canvas)
+                (a as? android.graphics.drawable.AnimatedImageDrawable)?.let { if (!it.isRunning) it.start() }
+            }
+            m != null -> {
+                val duration = m.duration().takeIf { it > 0 } ?: 1000
+                m.setTime(((SystemClock.uptimeMillis() - startedAt) % duration).toInt())
+                m.draw(canvas, 0f, 0f, paint)
+                postInvalidateOnAnimation()
+            }
+            st != null -> canvas.drawBitmap(st, 0f, 0f, paint)
+        }
         canvas.restoreToCount(save)
-        postInvalidateOnAnimation()
     }
 }

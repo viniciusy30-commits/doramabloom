@@ -658,8 +658,8 @@ class MainActivity : AppCompatActivity() {
     // --------------------------------------------------------------- ESTANTE
 
     /** Páginas da Estante: "Todos" + cada gênero principal que tem pelo menos um dorama. */
-    /** A Estante não mostra dropados: eles têm aba própria. */
-    private fun shelfAll(): List<Drama> = Store.all().filter { it.status != "dropado" }
+    /** A Estante mostra todos os doramas, inclusive os dropados (que também aparecem na aba Dropados). */
+    private fun shelfAll(): List<Drama> = Store.all()
 
     private fun computeShelfKeys(): List<String> {
         val used = shelfAll().map { it.genre }.toSet()
@@ -1133,7 +1133,7 @@ class MainActivity : AppCompatActivity() {
         val statusOpts = ArrayList<Opt>()
         statusOpts.add(Opt("all", "Todos", Palette.pink, "heart"))
         statusOpts.add(Opt("fav", "Favoritos", Palette.pink, "star"))
-        for (s in Statuses.all) if (s.key != "dropado") statusOpts.add(Opt(s.key, s.label, s.color, s.icon))
+        for (s in Statuses.all) statusOpts.add(Opt(s.key, s.label, s.color, s.icon))
         fp.addView(chipScroller(statusOpts, statusFilter) {
             statusFilter = it
             refreshList()

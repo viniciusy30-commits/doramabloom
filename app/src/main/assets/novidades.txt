@@ -1,3 +1,8 @@
+#id 2026-12-02-dg
+#titulo Dropados de volta na Estante e GIFs consertados
+- Os doramas dropados voltaram a aparecer na Estante (e também no filtro de status, em "Dropado"). Eles continuam na aba Dropados também.
+- GIFs do casal: agora tocam animados em qualquer celular (no cartão do casal, na edição e em tela cheia). Se um GIF muito estranho não abrir animado, o app mostra o primeiro quadro em vez de ficar em branco.
+
 #id 2026-11-26-pf
 #titulo Filmes no filtro e pódio em tela cheia
 - Estante > Filtros: nova linha para escolher Séries e filmes, Séries ou Filmes. Combina com o status e o gênero, e o botão Limpar também desliga esse filtro.
