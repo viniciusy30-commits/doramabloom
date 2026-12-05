@@ -53,20 +53,30 @@ class WebPickActivity : AppCompatActivity() {
     private var engine = 0
     private var busy = false
 
-    private val engines = listOf(
-        "Google" to "https://www.google.com/search?tbm=isch&q=",
-        "Bing" to "https://www.bing.com/images/search?q=",
-        "DuckDuckGo" to "https://duckduckgo.com/?iax=images&ia=images&q="
-    )
+    // Modo GIF: a tela de edicao pede GIF animado (foto do casal) e a busca ja vem filtrada.
+    private var gifMode = false
+
+    private fun engineUrl(engineIdx: Int, q: String): String {
+        val enc = URLEncoder.encode(q.trim(), "UTF-8")
+        return when (engineIdx) {
+            1 -> "https://www.bing.com/images/search?q=" + enc +
+                if (gifMode) "&qft=+filterui:photo-animatedgif" else ""
+            2 -> "https://duckduckgo.com/?iax=images&ia=images&q=" +
+                URLEncoder.encode(if (gifMode && !q.contains("gif", true)) "$q gif" else q.trim(), "UTF-8")
+            else -> "https://www.google.com/search?udm=2&q=" + enc +
+                if (gifMode) "&tbs=itp:animated" else ""
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
         ThemeMode.refresh(this)
         buildUi()
+        gifMode = intent.getBooleanExtra("gif", false)
         val q = intent.getStringExtra("query") ?: ""
         urlIn.setText(q)
-        if (q.isNotBlank()) search(q) else web.loadUrl("https://www.google.com/imghp")
+        if (q.isNotBlank()) search(q) else web.loadUrl("https://www.google.com/search?udm=2")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -113,8 +123,8 @@ class WebPickActivity : AppCompatActivity() {
         val eng = LinearLayout(this)
         eng.orientation = LinearLayout.HORIZONTAL
         eng.setPadding(dp(12), dp(2), dp(12), dp(6))
-        for ((i, e) in engines.withIndex()) {
-            val b = pill(e.first, Palette.card, Palette.pink, 12f)
+        for ((i, e) in listOf("Google", "Bing", "DuckDuckGo").withIndex()) {
+            val b = pill(e, Palette.card, Palette.pink, 12f)
             b.setOnClickListener {
                 engine = i
                 styleEngines()
@@ -135,6 +145,8 @@ class WebPickActivity : AppCompatActivity() {
 
         web = WebView(this)
         val s = web.settings
+        s.userAgentString = "Mozilla/5.0 (Linux; Android 13; Pixel 8) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/126.0.6478.122 Mobile Safari/537.36"
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
         s.loadsImagesAutomatically = true
@@ -216,7 +228,7 @@ class WebPickActivity : AppCompatActivity() {
 
     private fun search(q: String) {
         hideKeyboard()
-        web.loadUrl(engines[engine].second + URLEncoder.encode(q.trim(), "UTF-8"))
+        web.loadUrl(engineUrl(engine, q))
     }
 
     /** Texto vira busca; endereço de site é aberto direto. */
@@ -235,12 +247,14 @@ class WebPickActivity : AppCompatActivity() {
 
     /** Procura a maior imagem visível na página (a que você abriu em tamanho grande) e usa ela. */
     private fun usarDaTela() {
+        web.evaluateJavascript("window.__gifMode=" + gifMode + ";", null)
         val js = "(function(){var best='',bs=0,vw=innerWidth,vh=innerHeight,im=document.images;" +
             "for(var i=0;i<im.length;i++){var e=im[i],r=e.getBoundingClientRect();" +
             "var w=Math.max(0,Math.min(r.right,vw)-Math.max(r.left,0));" +
             "var h=Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,0));" +
             "var src=e.currentSrc||e.src;if(!src||e.naturalWidth<120)continue;" +
-            "var s=w*h;if(s>bs){bs=s;best=src}}return best})()"
+            "var s=w*h;if(window.__gifMode&&src.toLowerCase().indexOf('.gif')>=0)s*=100;" +
+            "if(s>bs){bs=s;best=src}}return best})()"
         web.evaluateJavascript(js) { raw ->
             var src = ""
             try {

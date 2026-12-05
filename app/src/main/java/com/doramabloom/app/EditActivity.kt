@@ -1136,46 +1136,53 @@ class EditActivity : AppCompatActivity() {
         val showFullscreen = (code == 104 || code == 103) && hasCurrent
         // GIF animado não pode ser enquadrado nem "melhorado" (viraria foto parada)
         val gifCurrent = hasCurrent && isGifFile(current)
-        val items = when {
-            gifCurrent && showFullscreen -> arrayOf("Ver foto em tela cheia", "Escolher da galeria do celular", "Buscar na internet")
-            gifCurrent -> arrayOf("Escolher da galeria do celular", "Buscar na internet")
-            showFullscreen -> arrayOf("Ver foto em tela cheia", "Escolher da galeria do celular", "Buscar na internet", "Enquadrar a foto atual", "Melhorar a qualidade da foto atual")
-            hasCurrent -> arrayOf("Escolher da galeria do celular", "Buscar na internet", "Enquadrar a foto atual", "Melhorar a qualidade da foto atual")
-            else -> arrayOf("Escolher da galeria do celular", "Buscar na internet")
+        // Lista explicita de opcoes (rotulo -> acao), sem depender da posicao no menu:
+        // 0 = tela cheia, 1 = galeria, 2 = buscar na internet, 3 = buscar GIF animado,
+        // 4 = enquadrar, 5 = melhorar.
+        val opts = ArrayList<Pair<String, Int>>()
+        if (showFullscreen) opts.add("Ver foto em tela cheia" to 0)
+        opts.add("Escolher da galeria do celular" to 1)
+        opts.add("Buscar na internet" to 2)
+        if (code == 103) opts.add("Buscar GIF animado na internet" to 3)
+        if (hasCurrent && !gifCurrent) {
+            opts.add("Enquadrar a foto atual" to 4)
+            opts.add("Melhorar a qualidade da foto atual" to 5)
         }
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setItems(items) { _, which ->
-                val action = if (showFullscreen) which - 1 else which
-                if (showFullscreen && which == 0) {
-                    showActorPhotoFullscreen(current, title.removePrefix("Foto de ").substringBefore(" —"))
-                } else if (hasCurrent && action == 3) {
-                    enhanceCurrent(code)
-                } else if (hasCurrent && action == 2) {
-                    reframe(code)
-                } else if (action == 0) {
-                    // OPEN_DOCUMENT mantém o acesso ao URI escolhido de forma mais confiável
-                    // em diferentes galerias/gerenciadores de arquivos Android.
-                    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        type = "image/*"
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                    }
-                    try {
-                        startActivityForResult(Intent.createChooser(i, "Escolher imagem"), code)
-                    } catch (_: android.content.ActivityNotFoundException) {
-                        val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+            .setItems(opts.map { it.first }.toTypedArray()) { _, which ->
+                when (opts[which].second) {
+                    0 -> showActorPhotoFullscreen(current, title.removePrefix("Foto de ").substringBefore(" —"))
+                    5 -> enhanceCurrent(code)
+                    4 -> reframe(code)
+                    1 -> {
+                        // OPEN_DOCUMENT mantém o acesso ao URI escolhido de forma mais confiável
+                        // em diferentes galerias/gerenciadores de arquivos Android.
+                        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             type = "image/*"
                             addCategory(Intent.CATEGORY_OPENABLE)
                         }
-                        startActivityForResult(Intent.createChooser(fallback, "Escolher imagem"), code)
+                        try {
+                            startActivityForResult(Intent.createChooser(i, "Escolher imagem"), code)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                type = "image/*"
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                            }
+                            startActivityForResult(Intent.createChooser(fallback, "Escolher imagem"), code)
+                        }
                     }
-                } else {
-                    // startActivityForResult: é isso que faz a foto escolhida voltar para cá
-                    // (o resultado chega em onActivityResult com o código + 100)
-                    startActivityForResult(Intent(this, WebPickActivity::class.java).apply {
-                        putExtra("query", query)
-                        putExtra("title", title)
-                    }, code + 100)
+                    else -> {
+                        // Buscar na internet (2) ou GIF animado (3): a busca ja abre direto
+                        // nos resultados, com o nome do ator/casal + dorama na pesquisa.
+                        // startActivityForResult: é isso que faz a foto escolhida voltar para cá
+                        // (o resultado chega em onActivityResult com o código + 100)
+                        startActivityForResult(Intent(this, WebPickActivity::class.java).apply {
+                            putExtra("query", query)
+                            putExtra("title", title)
+                            if (opts[which].second == 3) putExtra("gif", true)
+                        }, code + 100)
+                    }
                 }
             }
             .show()
@@ -1318,6 +1325,10 @@ class EditActivity : AppCompatActivity() {
 
     /** GIF de verdade? Confere o começo do arquivo (a internet entrega sem tipo, a galeria às vezes também). */
     private fun isGifUri(uri: Uri): Boolean {
+        if (uri.scheme == "file") {
+            val path = uri.path
+            if (!path.isNullOrEmpty() && isGifFile(path)) return true
+        }
         if (contentResolver.getType(uri)?.equals("image/gif", true) == true) return true
         return try {
             val h = ByteArray(4)
@@ -1345,7 +1356,8 @@ class EditActivity : AppCompatActivity() {
             try {
                 val dir = File(filesDir, "covers").apply { mkdirs() }
                 val gif = File(dir, "couple_" + System.currentTimeMillis() + ".gif")
-                contentResolver.openInputStream(uri)?.use { input -> gif.outputStream().use { output -> input.copyTo(output) } }
+                val gifIn = if (uri.scheme == "file") File(uri.path!!).inputStream() else contentResolver.openInputStream(uri)
+                gifIn?.use { input -> gif.outputStream().use { output -> input.copyTo(output) } }
                 if (gif.length() <= 0L) throw IllegalStateException("GIF vazio")
                 createdFiles.add(gif.absolutePath)
                 couplePhotoPath = gif.absolutePath
