@@ -250,9 +250,9 @@ class MainActivity : AppCompatActivity() {
         holder.addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
 
         navItems.clear()
-        val icons = listOf("home", "grid", "crown", "heartbreak", "add", "chart", "trophy", "tune")
-        val names = listOf("Início", "Estante", "Supremacy", "Dropados", "Novo dorama", "Números", "Pódios", "Config.")
-        val tabs = listOf(0, 1, 5, 6, -1, 2, 3, 4)
+        val icons = listOf("home", "grid", "crown", "heartbreak", "bookmark", "add", "chart", "trophy", "tune")
+        val names = listOf("Início", "Estante", "Supremacy", "Dropados", "Quero ver", "Novo dorama", "Números", "Pódios", "Config.")
+        val tabs = listOf(0, 1, 5, 6, 7, -1, 2, 3, 4)
         for (i in icons.indices) {
             val box = LinearLayout(this)
             box.orientation = LinearLayout.HORIZONTAL
@@ -352,6 +352,7 @@ class MainActivity : AppCompatActivity() {
             }
             5 -> Color.parseColor("#E0A100")
             6 -> DROP_TINT
+            7 -> Color.parseColor("#C38BD8")
             else -> Palette.pink
         }
     }
@@ -365,6 +366,7 @@ class MainActivity : AppCompatActivity() {
             1 -> Atmosphere.of(genreFilter, statusFilter, "all")
             5 -> Atmosphere.of("all", "sup", "all")
             6 -> Atmosphere.of("all", "drop", "all")
+            7 -> Atmosphere.of("all", "quero", "all")
             else -> Atmosphere.of("all", "all", "all")
         }
         petals.setTheme(a.icons, a.tints)
@@ -400,6 +402,7 @@ class MainActivity : AppCompatActivity() {
                     4 -> buildSettings()
                     5 -> buildSupremacy()
                     6 -> buildDropped()
+                    7 -> buildQueroVer()
                     3 -> buildPodiums()
                     else -> buildStats()
                 }
@@ -1495,6 +1498,17 @@ class MainActivity : AppCompatActivity() {
             buildDroppedTab(l) { d, list -> open(d, list, "Dropados") }
         } catch (e: Throwable) {
             errorView("Erro ao montar a aba Dropados", e)
+        }
+    }
+
+    // -------------------------------------------------------------- QUERO VER
+
+    private fun buildQueroVer(): View {
+        val l = Store.all().filter { it.status == "quero" }
+        return try {
+            buildQueroVerTab(l) { d, list -> open(d, list, "Quero ver") }
+        } catch (e: Throwable) {
+            errorView("Erro ao montar a aba Quero ver", e)
         }
     }
 
