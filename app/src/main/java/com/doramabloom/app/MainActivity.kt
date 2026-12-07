@@ -250,9 +250,9 @@ class MainActivity : AppCompatActivity() {
         holder.addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
 
         navItems.clear()
-        val icons = listOf("home", "grid", "crown", "heartbreak", "bookmark", "add", "chart", "trophy", "tune")
-        val names = listOf("Início", "Estante", "Supremacy", "Dropados", "Quero ver", "Novo dorama", "Números", "Pódios", "Config.")
-        val tabs = listOf(0, 1, 5, 6, 7, -1, 2, 3, 4)
+        val icons = listOf("home", "grid", "crown", "heartbreak", "add", "bookmark", "chart", "trophy", "tune")
+        val names = listOf("Início", "Estante", "Supremacy", "Dropados", "Novo dorama", "Quero ver", "Números", "Pódios", "Config.")
+        val tabs = listOf(0, 1, 5, 6, -1, 7, 2, 3, 4)
         for (i in icons.indices) {
             val box = LinearLayout(this)
             box.orientation = LinearLayout.HORIZONTAL
