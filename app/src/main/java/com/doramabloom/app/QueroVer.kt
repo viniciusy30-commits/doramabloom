@@ -147,9 +147,13 @@ fun Context.buildQueroVerTab(all: List<Drama>, onOpen: (Drama, List<Drama>) -> U
     return root
 }
 
-/** Cartão de um "quero ver": capa, nome, gênero, ano e plataforma. */
+/** Cartão de um "quero ver": igual ao da Estante em riqueza — capa, nome, favorito,
+ *  subtítulo, pílulas de gênero (principal + extras), nota em corações, onde assistir
+ *  e progresso. O selo do gênero usa o mesmo acabamento da Estante (ícone, borda
+ *  branca e sombra), para aparecer bem em qualquer cor de gênero. */
 private fun Context.queroCard(d: Drama, onClick: () -> Unit): View {
     val g = Genres.byKey(d.genre)
+    val st = Statuses.byKey(d.status)
     val row = LinearLayout(this)
     row.orientation = LinearLayout.HORIZONTAL
     row.setPadding(dp(10), dp(10), dp(14), dp(10))
@@ -162,29 +166,90 @@ private fun Context.queroCard(d: Drama, onClick: () -> Unit): View {
 
     val mid = LinearLayout(this)
     mid.orientation = LinearLayout.VERTICAL
+
+    // título + coração de favorito
+    val trow = LinearLayout(this)
+    trow.orientation = LinearLayout.HORIZONTAL
+    trow.gravity = Gravity.CENTER_VERTICAL
     val tt = label(d.title, 15f, Palette.text, true)
     tt.maxLines = 2
     tt.ellipsize = TextUtils.TruncateAt.END
-    mid.addView(tt, lin(MATCH, WRAP))
+    trow.addView(tt, lin(0, WRAP, 1f))
+    if (d.favorite) trow.addView(IconView(this, "heart", g.primary, 20), lin(WRAP, WRAP, l = 6))
+    mid.addView(trow, lin(MATCH, WRAP))
 
-    val badge = label(g.label, 10.5f, Color.WHITE, true)
-    badge.setPadding(dp(9), dp(3), dp(10), dp(3))
-    badge.background = roundRect(g.primary, dp(12).toFloat())
-    mid.addView(badge, lin(WRAP, WRAP, t = 5))
+    // subtítulo: país · ano · temporadas · episódios (igual ao da Estante)
+    val sub = subtitle(d)
+    if (sub.isNotBlank()) {
+        val s = label(sub, 11.5f, Palette.muted)
+        s.maxLines = 1
+        s.ellipsize = TextUtils.TruncateAt.END
+        mid.addView(s, lin(MATCH, WRAP, t = 2))
+    }
 
-    val bits = ArrayList<String>()
-    if (d.kind == "filme") bits.add("Filme")
-    if (d.year.isNotBlank()) bits.add(d.year)
-    if (d.country.isNotBlank()) bits.add(d.country)
-    mid.addView(label(bits.joinToString("  ·  "), 11f, Palette.muted), lin(MATCH, WRAP, t = 5))
+    // pílulas de gênero: principal com ícone + extras escolhidos (igual ao da Estante)
+    val flow = FlowLayout(this)
+    flow.hGap = dp(5)
+    flow.vGap = dp(5)
+    val gc = pill(g.label, g.primary, Color.WHITE, 10.5f, g.icon)
+    gc.background = roundRect(g.primary, gc.dp(14).toFloat(), Color.WHITE, gc.dp(1))
+    gc.setTextColor(Color.WHITE)
+    gc.setShadowLayer(gc.dp(2).toFloat(), 0f, gc.dp(1).toFloat(), Color.argb(130, 0, 0, 0))
+    flow.addView(gc)
+    for (tk in shelfPick(d)) {
+        val tp = if (OtherGenres.exists(tk)) {
+            otherPill(OtherGenres.byKey(tk), 10.5f)
+        } else {
+            val tg = Genres.byKey(tk)
+            vividPill(tg.label, tg.icon, listOf(tg.primary), 10.5f)
+        }
+        tp.setPadding(dp(9), dp(4), dp(9), dp(4))
+        flow.addView(tp)
+    }
+    mid.addView(flow, lin(MATCH, WRAP, t = 7))
 
-    if (d.platform.isNotBlank()) {
-        val r = LinearLayout(this)
-        r.orientation = LinearLayout.HORIZONTAL
-        r.gravity = Gravity.CENTER_VERTICAL
-        r.addView(IconView(this, "tv", QUERO_TINT, 12), lin(WRAP, WRAP, r = 5))
-        r.addView(label(d.platform, 12f, Palette.text, true), lin(WRAP, WRAP))
-        mid.addView(r, lin(MATCH, WRAP, t = 5))
+    // nota em corações + "8/10" ou "Sem nota"
+    val rrow = LinearLayout(this)
+    rrow.orientation = LinearLayout.HORIZONTAL
+    rrow.gravity = Gravity.CENTER_VERTICAL
+    val rating = RatingView(this, 13, false)
+    rating.score = d.score
+    rating.color = g.primary
+    rrow.addView(rating, lin(WRAP, WRAP))
+    val note = label(if (d.score > 0) d.score.toString() + "/10" else "Sem nota", 11.5f, if (d.score > 0) g.dark else Palette.muted, true)
+    rrow.addView(note, lin(WRAP, WRAP, l = 8))
+    mid.addView(rrow, lin(MATCH, WRAP, t = 7))
+
+    // onde assistir: selo do status primeiro, depois o streaming (igual ao da Estante)
+    val plat = FlowLayout(this)
+    plat.hGap = dp(6)
+    plat.vGap = dp(6)
+    plat.addView(pill(st.label, st.color, Color.WHITE, 11f, st.icon))
+    for (sm in Streamings.parse(d.platform).take(1)) plat.addView(streamChip(sm, 11f))
+    mid.addView(plat, lin(MATCH, WRAP, t = 6))
+
+    // progresso: quantos episódios tem (e a barrinha, quando já assistiu algo)
+    val total = totalEps(d)
+    val seen = watchedEps(d)
+    if (total > 0 || d.kind == "filme") {
+        val prow = LinearLayout(this)
+        prow.orientation = LinearLayout.HORIZONTAL
+        prow.gravity = Gravity.CENTER_VERTICAL
+        val prog = label(progressText(d), 11.5f, Palette.text, true)
+        prog.maxLines = 1
+        prog.ellipsize = TextUtils.TruncateAt.END
+        prow.addView(prog, lin(0, WRAP, 1f, r = 6))
+        if (total > 0 && seen > 0) {
+            val pct = label((progressOf(d) * 100).toInt().toString() + "%", 11.5f, Palette.pinkDark, true)
+            prow.addView(pct, lin(WRAP, WRAP))
+        }
+        mid.addView(prow, lin(MATCH, WRAP, t = 8))
+        if (total > 0 && seen > 0) {
+            val bar = SoftBar(this)
+            bar.barColor = g.primary
+            bar.progress = progressOf(d)
+            mid.addView(bar, lin(MATCH, dp(8), t = 4))
+        }
     }
     row.addView(mid, lin(0, WRAP, 1f))
 
