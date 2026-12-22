@@ -439,7 +439,7 @@ private class QueroWheelView(ctx: Context, private val items: List<Drama>) : Vie
         titlePaint.color = Color.WHITE
         titlePaint.setShadowLayer(px(1.4f), 0f, px(1f), Color.argb(210, 50, 28, 54))
         val labelRadius = radius * 0.54f
-        val width = (2f * labelRadius * sin(Math.toRadians(step / 2f).toDouble()).toFloat() * 0.90f).coerceAtLeast(px(18f))
+        val width = (2f * labelRadius * sin(Math.toRadians((step / 2f).toDouble())).toFloat() * 0.90f).coerceAtLeast(px(18f))
         val lines = titleLines(raw, width)
         val lineHeight = titlePaint.textSize * 1.05f
         val firstBaseline = y - ((lines.size - 1) * lineHeight / 2f) - (titlePaint.ascent() + titlePaint.descent()) / 2f
