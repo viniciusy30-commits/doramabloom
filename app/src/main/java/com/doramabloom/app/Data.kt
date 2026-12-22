@@ -350,17 +350,16 @@ fun genreTints(g: Genre): List<Int> = listOf(
 )
 
 data class Status(val key: String, val label: String, val icon: String, val color: Int)
-
 object Statuses {
+    /** Mantém rótulo e aparência para registros antigos; não é mais uma opção selecionável. */
+    private val legacyPaused = Status("pausado", "Pausado", "pause", Color.parseColor("#FFB84D"))
     val all: List<Status> = listOf(
         Status("assistindo", "Assistindo", "play", Color.parseColor("#6FA8FF")),
         Status("quero", "Quero ver", "bookmark", Color.parseColor("#C38BD8")),
         Status("concluido", "Concluído", "check", Color.parseColor("#5CC6A0")),
-        Status("pausado", "Pausado", "pause", Color.parseColor("#FFB84D")),
         Status("dropado", "Dropado", "close", Color.parseColor("#B7A3AE"))
     )
-
-    fun byKey(k: String): Status = all.firstOrNull { it.key == k } ?: all[1]
+    fun byKey(k: String): Status = if (k == legacyPaused.key) legacyPaused else all.firstOrNull { it.key == k } ?: all[1]
 }
 
 /** Os três tipos de "Dropado": tudo continua dentro do mesmo status, só muda a classificação. */

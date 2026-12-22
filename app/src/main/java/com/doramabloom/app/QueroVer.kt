@@ -125,7 +125,7 @@ fun Context.buildQueroVerTab(all: List<Drama>, onOpen: (Drama, List<Drama>) -> U
         box.background = roundRect(mixColor(Palette.card, QUERO_TINT, 0.08f), dp(26).toFloat(), mixColor(Palette.line, QUERO_TINT, 0.4f), dp(1))
         box.addView(IconView(this, "bookmark", QUERO_TINT, 48))
         box.addView(label("Nenhum dorama na lista", 16f, Palette.text, true, true), lin(WRAP, WRAP, t = 10))
-        val m = label("Quando você marcar um dorama como Quero ver na edição, ele aparece aqui — e continua na Estante também.", 12.5f, Palette.muted)
+        val m = label("Quando você marcar um dorama como Quero ver na edição, ele aparece aqui, separado da Estante.", 12.5f, Palette.muted)
         m.gravity = Gravity.CENTER
         box.addView(m, lin(MATCH, WRAP, t = 6))
         col.addView(box, lin(MATCH, WRAP, t = 16))

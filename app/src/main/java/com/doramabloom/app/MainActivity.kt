@@ -661,8 +661,8 @@ class MainActivity : AppCompatActivity() {
     // --------------------------------------------------------------- ESTANTE
 
     /** Páginas da Estante: "Todos" + cada gênero principal que tem pelo menos um dorama. */
-    /** A Estante mostra todos os doramas, inclusive os dropados (que também aparecem na aba Dropados). */
-    private fun shelfAll(): List<Drama> = Store.all()
+    /** A Estante inclui os dropados, mas mantém os itens Quero ver somente na aba própria. */
+    private fun shelfAll(): List<Drama> = Store.all().filter { it.status != "quero" }
 
     private fun computeShelfKeys(): List<String> {
         val used = shelfAll().map { it.genre }.toSet()
