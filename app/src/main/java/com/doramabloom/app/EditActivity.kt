@@ -1615,8 +1615,12 @@ class EditActivity : AppCompatActivity() {
         normalize(d)
         val tot = totalEps(d)
         val wat = watchedEps(d)
+        val progressIncreased = wat > (existing?.let { watchedEps(it) } ?: 0)
         var st = statusKey
         if (wat > 0 && st == "quero") st = "assistindo"
+        if (kind != "filme" && progressIncreased && tot > 0 && allTotalsKnown(d) && wat >= tot) {
+            st = "concluido"
+        }
         applyStatus(d, st)
 
         if (originalCover.isNotEmpty() && originalCover != coverPath) {
