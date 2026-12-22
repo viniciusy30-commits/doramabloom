@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
@@ -84,39 +83,6 @@ fun Context.buildQueroVerTab(all: List<Drama>, onOpen: (Drama, List<Drama>) -> U
     sv.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
     root.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
 
-    // cabeçalho
-    val head = LinearLayout(this)
-    head.orientation = LinearLayout.HORIZONTAL
-    head.gravity = Gravity.CENTER_VERTICAL
-    head.setPadding(dp(16), dp(14), dp(16), dp(14))
-    val hb = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(mixColor(QUERO_TINT, Color.WHITE, 0.12f), mixColor(QUERO_TINT, Color.parseColor("#4A3566"), 0.55f))
-    )
-    hb.cornerRadius = dp(26).toFloat()
-    head.background = hb
-    val bubble = FrameLayout(this)
-    val bg = GradientDrawable()
-    bg.shape = GradientDrawable.OVAL
-    bg.setColor(Color.argb(70, 255, 255, 255))
-    bubble.background = bg
-    bubble.addView(IconView(this, "bookmark", Color.WHITE, 26), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
-    head.addView(bubble, lin(dp(50), dp(50), r = 12))
-    val tt = LinearLayout(this)
-    tt.orientation = LinearLayout.VERTICAL
-    val title = label("Quero ver", 22f, Color.WHITE, true, true)
-    title.setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.argb(110, 0, 0, 0))
-    tt.addView(title)
-    val subText = when (all.size) {
-        0 -> "Sua lista de desejos está vazia"
-        1 -> "1 dorama na lista"
-        else -> all.size.toString() + " doramas na lista"
-    }
-    tt.addView(label(subText, 12f, Color.argb(225, 255, 255, 255), true), lin(WRAP, WRAP, t = 1))
-    head.addView(tt, lin(0, WRAP, 1f))
-    col.addView(head, lin(MATCH, WRAP))
-    head.riseIn(0L, 12, 360L)
-
     if (all.isEmpty()) {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
@@ -134,6 +100,31 @@ fun Context.buildQueroVerTab(all: List<Drama>, onOpen: (Drama, List<Drama>) -> U
     }
 
     val shown = all.sortedByDescending { it.addedAt }
+    val intro = LinearLayout(this)
+    intro.orientation = LinearLayout.VERTICAL
+    intro.gravity = Gravity.CENTER_HORIZONTAL
+    intro.addView(label("SUA PRÓXIMA MARATONA COMEÇA AQUI", 9.5f, QUERO_TINT, true), lin(MATCH, WRAP))
+    intro.getChildAt(0).let { (it as android.widget.TextView).gravity = Gravity.CENTER }
+    val introTitle = label("Deixa a sorte escolher", 22f, Palette.text, true, true)
+    introTitle.gravity = Gravity.CENTER
+    intro.addView(introTitle, lin(MATCH, WRAP, t = 4))
+    val introSub = label("Um giro e pronto: descubra qual dorama vai ganhar seu próximo play.", 12f, Palette.muted)
+    introSub.gravity = Gravity.CENTER
+    introSub.maxLines = 2
+    intro.addView(introSub, lin(MATCH, WRAP, t = 4))
+    col.addView(intro, lin(MATCH, WRAP, t = 4, b = 10))
+    intro.riseIn(0L, 8, 320L)
+
+    col.addView(buildQueroRoleta(shown, onOpen), lin(MATCH, WRAP))
+
+    val listTitle = LinearLayout(this)
+    listTitle.orientation = LinearLayout.HORIZONTAL
+    listTitle.gravity = Gravity.CENTER
+    listTitle.addView(IconView(this, "bookmark", QUERO_TINT, 17), lin(WRAP, WRAP, r = 7))
+    listTitle.addView(label("Sua lista de desejos", 15f, Palette.text, true, true), lin(WRAP, WRAP, r = 8))
+    listTitle.addView(pill(shown.size.toString(), mixColor(QUERO_TINT, Palette.card, 0.82f), QUERO_TINT, 10f), lin(WRAP, WRAP))
+    col.addView(listTitle, lin(MATCH, WRAP, t = 18, b = 2))
+
     val listBox = LinearLayout(this)
     listBox.orientation = LinearLayout.VERTICAL
     var idx = 0

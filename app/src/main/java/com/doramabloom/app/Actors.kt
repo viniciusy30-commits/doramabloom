@@ -14,11 +14,14 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.TextViewCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import java.io.File
 import java.util.zip.CRC32
 
@@ -518,13 +521,10 @@ fun Activity.showPodiumFull(gender: String, top: List<Actor>, maxVal: Double, on
     val root = FrameLayout(this)
     root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Palette.bgTop, Palette.bgBottom))
     root.addView(SparkleBackdrop(this, acc, if (gender == "f") 7 else 3), FrameLayout.LayoutParams(MATCH, MATCH))
-    val sv = android.widget.ScrollView(this)
-    sv.isVerticalScrollBarEnabled = false
     val col = LinearLayout(this)
     col.orientation = LinearLayout.VERTICAL
     col.setPadding(dp(14), dp(40), dp(14), dp(28))
-    sv.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
-    root.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
+    root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
 
     val head = LinearLayout(this)
     head.orientation = LinearLayout.HORIZONTAL
@@ -540,16 +540,42 @@ fun Activity.showPodiumFull(gender: String, top: List<Actor>, maxVal: Double, on
         dlg.dismiss()
         onOpen(a)
     }
-    col.addView(podiumView(top, open, 1.7f), lin(MATCH, WRAP, t = 18))
-    if (top.size > 3) {
-        // todos os que existirem, não só os 10 primeiros
-        val rows = LinearLayout(this)
-        rows.orientation = LinearLayout.VERTICAL
-        for (i in 3 until top.size) rows.addView(actorRow(top[i], i + 1, maxVal, open), lin(MATCH, WRAP, t = if (i == 3) 0 else 6))
-        col.addView(rows, lin(MATCH, WRAP, t = 18))
+    class FullPodiumHolder(val frame: FrameLayout) : RecyclerView.ViewHolder(frame)
+    val podium = top.take(3)
+    val remaining = top.drop(3)
+    val list = RecyclerView(this)
+    list.layoutManager = LinearLayoutManager(this)
+    list.isVerticalScrollBarEnabled = false
+    list.clipToPadding = false
+    list.setPadding(0, dp(14), 0, dp(14))
+    list.itemAnimator = null
+    list.adapter = object : RecyclerView.Adapter<FullPodiumHolder>() {
+        override fun getItemCount(): Int = 1 + remaining.size
+
+        override fun getItemViewType(position: Int): Int = if (position == 0) 0 else 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FullPodiumHolder {
+            val frame = FrameLayout(this@showPodiumFull)
+            frame.layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
+            return FullPodiumHolder(frame)
+        }
+
+        override fun onBindViewHolder(holder: FullPodiumHolder, position: Int) {
+            holder.frame.removeAllViews()
+            val item = if (position == 0) {
+                podiumView(podium, open, 1.7f)
+            } else {
+                actorRow(remaining[position - 1], position + 3, maxVal, open)
+            }
+            val lp = FrameLayout.LayoutParams(MATCH, WRAP)
+            lp.topMargin = dp(if (position == 0) 4 else 6)
+            holder.frame.addView(item, lp)
+        }
     }
+    col.addView(list, lin(MATCH, 0, 1f))
     dlg.setContentView(root)
     dlg.show()
+    dlg.window?.setLayout(MATCH, MATCH)
 }
 
 /** Uma coluna do Top 10 (atores OU atrizes): título em faixa, destaque do 1º lugar e as linhas dos outros. */
