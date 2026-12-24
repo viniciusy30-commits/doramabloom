@@ -47,3 +47,12 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 }
+
+// Arquivos do jogo Skater Parkour entraram neste repositório por engano:
+// ficam fora da compilação do DoramaBloom.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    exclude("**/skaterparkour/**")
+}
+tasks.withType<JavaCompile>().configureEach {
+    exclude("**/skaterparkour/**")
+}
