@@ -17,7 +17,7 @@ import android.widget.ScrollView
 val QUERO_TINT: Int = Color.parseColor("#C38BD8")
 
 /** Marcadores subindo devagar, balançando de leve. */
-private class QueroBackdrop(ctx: Context) : View(ctx) {
+internal class QueroBackdrop(ctx: Context) : View(ctx) {
     private class Mark(val fx: Float, val speed: Float, val phase: Float, val size: Float, val sway: Float, val rot: Float)
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -70,7 +70,7 @@ private class QueroBackdrop(ctx: Context) : View(ctx) {
     }
 }
 
-/** Aba Quero ver: os doramas que você quer assistir, mais recentes primeiro. */
+/** Aba Quero ver: os doramas que você quer assistir, em ordem alfabética. */
 fun Context.buildQueroVerTab(all: List<Drama>, onOpen: (Drama, List<Drama>) -> Unit): View {
     val root = FrameLayout(this)
     root.addView(QueroBackdrop(this), FrameLayout.LayoutParams(MATCH, MATCH))
@@ -99,31 +99,22 @@ fun Context.buildQueroVerTab(all: List<Drama>, onOpen: (Drama, List<Drama>) -> U
         return root
     }
 
-    val shown = all.sortedByDescending { it.addedAt }
-    val intro = LinearLayout(this)
-    intro.orientation = LinearLayout.VERTICAL
-    intro.gravity = Gravity.CENTER_HORIZONTAL
-    intro.addView(label("SUA PRÓXIMA MARATONA COMEÇA AQUI", 9.5f, QUERO_TINT, true), lin(MATCH, WRAP))
-    intro.getChildAt(0).let { (it as android.widget.TextView).gravity = Gravity.CENTER }
-    val introTitle = label("Deixa a sorte escolher", 22f, Palette.text, true, true)
-    introTitle.gravity = Gravity.CENTER
-    intro.addView(introTitle, lin(MATCH, WRAP, t = 4))
-    val introSub = label("Um giro e pronto: descubra qual dorama vai ganhar seu próximo play.", 12f, Palette.muted)
-    introSub.gravity = Gravity.CENTER
-    introSub.maxLines = 2
-    intro.addView(introSub, lin(MATCH, WRAP, t = 4))
-    col.addView(intro, lin(MATCH, WRAP, t = 4, b = 10))
-    intro.riseIn(0L, 8, 320L)
-
-    col.addView(buildQueroRoleta(shown, onOpen), lin(MATCH, WRAP))
-
+    val shown = all.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("pt", "BR"))) { it.title.trim() })
     val listTitle = LinearLayout(this)
     listTitle.orientation = LinearLayout.HORIZONTAL
     listTitle.gravity = Gravity.CENTER
     listTitle.addView(IconView(this, "bookmark", QUERO_TINT, 17), lin(WRAP, WRAP, r = 7))
     listTitle.addView(label("Sua lista de desejos", 15f, Palette.text, true, true), lin(WRAP, WRAP, r = 8))
     listTitle.addView(pill(shown.size.toString(), mixColor(QUERO_TINT, Palette.card, 0.82f), QUERO_TINT, 10f), lin(WRAP, WRAP))
-    col.addView(listTitle, lin(MATCH, WRAP, t = 18, b = 2))
+    // ícone que abre a roleta
+    val dice = FrameLayout(this)
+    dice.background = ovalGradient(Palette.pink, QUERO_TINT)
+    dice.addView(IconView(this, "sparkle", Color.WHITE, 22), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+    dice.contentDescription = "Abrir a roleta"
+    dice.setOnClickListener { showQueroRoleta(shown, onOpen) }
+    dice.pressable(0.9f)
+    listTitle.addView(dice, lin(dp(44), dp(44), l = 12))
+    col.addView(listTitle, lin(MATCH, WRAP, t = 4, b = 2))
 
     val listBox = LinearLayout(this)
     listBox.orientation = LinearLayout.VERTICAL

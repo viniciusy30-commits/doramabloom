@@ -181,7 +181,7 @@ private fun epsFrac(d: Drama): Float {
 }
 
 /** Brilho diagonal que passa de vez em quando por cima do pôster. */
-private class ShineOverlay(ctx: Context, private val phase: Float) : View(ctx) {
+internal class ShineOverlay(ctx: Context, private val phase: Float) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()

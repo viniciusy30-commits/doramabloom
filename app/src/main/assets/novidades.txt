@@ -1,3 +1,9 @@
+#id 2026-12-23-ar
+#titulo Ano que você viu, roleta nova e Quero ver de A a Z
+- Estante > Filtros: veja só o que você terminou em cada ano.
+- A roleta agora abre pelo ícone brilhante na aba Quero ver, em tela cheia, girando de verdade.
+- A lista Quero ver fica em ordem alfabética.
+
 #id 2026-12-02-dg
 #titulo Dropados de volta na Estante e GIFs consertados
 - Os doramas dropados voltaram a aparecer na Estante (e também no filtro de status, em "Dropado"). Eles continuam na aba Dropados também.

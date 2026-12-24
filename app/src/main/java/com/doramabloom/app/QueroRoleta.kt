@@ -24,116 +24,182 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Roleta da aba Quero ver: uma fatia por título, com seleção uniforme e animação de parada. */
-fun Context.buildQueroRoleta(
-    items: List<Drama>,
-    onOpen: (Drama, List<Drama>) -> Unit
-): View {
-    val panel = LinearLayout(this)
-    panel.orientation = LinearLayout.VERTICAL
-    panel.setPadding(dp(14), dp(16), dp(14), dp(14))
-    panel.background = roundRect(
-        Palette.card,
-        dp(30).toFloat(),
-        mixColor(Palette.line, QUERO_TINT, 0.30f),
-        dp(1)
-    )
-    panel.elevation = dp(3).toFloat()
+/** Sorteio em tela cheia, feito com as cenas, selos, capas e brilhos do próprio app. */
+fun Context.showQueroRoleta(items: List<Drama>, onOpen: (Drama, List<Drama>) -> Unit) {
+    if (items.isEmpty()) return
+    val dialog = android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar)
+    val root = FrameLayout(this)
+    root.fitsSystemWindows = true
+    // cena animada de fundo: vira a cena do gênero do sorteado
+    val scene = ShelfBanner(this)
+    root.addView(scene, FrameLayout.LayoutParams(MATCH, MATCH))
+    val sv = android.widget.ScrollView(this)
+    sv.isVerticalScrollBarEnabled = false
+    val col = LinearLayout(this)
+    col.orientation = LinearLayout.VERTICAL
+    col.gravity = Gravity.CENTER_HORIZONTAL
+    col.clipChildren = false
+    col.setPadding(dp(16), dp(12), dp(16), dp(30))
+    sv.addView(col)
+    root.addView(sv)
 
-    val heading = LinearLayout(this)
-    heading.orientation = LinearLayout.HORIZONTAL
-    heading.gravity = Gravity.CENTER
-    heading.addView(IconView(this, "sparkle", QUERO_TINT, 18), lin(WRAP, WRAP, r = 7))
-    heading.addView(label("Roleta do destino", 18f, Palette.text, true, true), lin(WRAP, WRAP, r = 7))
-    heading.addView(IconView(this, "heart", Palette.pink, 16), lin(WRAP, WRAP))
-    panel.addView(heading, lin(MATCH, WRAP))
+    val close = pill("Fechar", Palette.card, Palette.pinkDark, 12f, "close")
+    close.setOnClickListener { dialog.dismiss() }
+    col.addView(close, lin(WRAP, WRAP).apply { gravity = Gravity.END })
+    val seal = SealView(this)
+    col.addView(seal, lin(dp(78), dp(78)).apply { gravity = Gravity.CENTER })
+    val head = label("Roleta do destino", 26f, Color.WHITE, true, true)
+    head.gravity = Gravity.CENTER
+    head.setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.argb(170, 0, 0, 0))
+    col.addView(head, lin(MATCH, WRAP, t = 4))
 
-    val count = label("${items.size} DORAMAS  ·  CHANCES IGUAIS", 9.5f, QUERO_TINT, true)
-    count.gravity = Gravity.CENTER
-    count.setPadding(dp(11), dp(6), dp(11), dp(6))
-    count.background = roundRect(mixColor(QUERO_TINT, Palette.card, 0.84f), dp(20).toFloat())
-    panel.addView(count, lin(WRAP, WRAP, t = 9).apply { gravity = Gravity.CENTER })
+    val stage = QueroStage(this, items)
+    col.addView(stage, lin(MATCH, dp(310), t = 8))
 
-    val sub = label("Cada fatia traz um título da sua lista. Boa sorte!", 11.5f, Palette.muted)
-    sub.gravity = Gravity.CENTER
-    panel.addView(sub, lin(MATCH, WRAP, t = 5))
+    // placa com o nome inteiro, sem cortar
+    val gold = Metal.tone(1)
+    val name = label("Quem vai ser o próximo?", 21f, Palette.text, true, true)
+    name.gravity = Gravity.CENTER
+    name.minHeight = dp(72)
+    name.setPadding(dp(16), dp(12), dp(16), dp(12))
+    name.background = roundRect(Palette.card, dp(22).toFloat(), gold.mid, dp(3))
+    name.elevation = dp(6).toFloat()
+    col.addView(name, lin(MATCH, WRAP, t = 8))
 
-    val wheelSize = min(dp(276), resources.displayMetrics.widthPixels - dp(64)).coerceAtLeast(dp(220))
-    val stage = FrameLayout(this)
-    val halo = View(this)
-    halo.background = ovalGradient(
-        mixColor(QUERO_TINT, Palette.card, 0.78f),
-        mixColor(Palette.pink, Palette.card, 0.86f)
-    )
-    stage.addView(halo, FrameLayout.LayoutParams(wheelSize + dp(16), wheelSize + dp(16), Gravity.CENTER))
-    val wheel = QueroWheelView(this, items)
-    wheel.contentDescription = "Roleta com ${items.size} doramas; toque para girar"
-    stage.addView(wheel, FrameLayout.LayoutParams(wheelSize, wheelSize, Gravity.CENTER))
-    panel.addView(stage, lin(MATCH, dp(296), t = 5))
+    val button = bigPill("Sortear meu dorama", Palette.pink, Color.WHITE, 16f, "heart")
+    button.background = gradient(Palette.pink, QUERO_TINT, dp(28).toFloat(), android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
+    button.gravity = Gravity.CENTER
+    button.elevation = dp(6).toFloat()
+    button.pressable(0.95f)
+    col.addView(button, lin(MATCH, WRAP, t = 14))
+    val result = LinearLayout(this)
+    result.orientation = LinearLayout.VERTICAL
+    col.addView(result, lin(MATCH, WRAP, t = 16))
 
-    val spinButton = bigPill("Girar e descobrir", QUERO_TINT, Color.WHITE, 14f, "sparkle")
-    spinButton.background = gradient(Palette.pink, QUERO_TINT, dp(24).toFloat(), android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
-    spinButton.elevation = dp(2).toFloat()
-    panel.addView(spinButton, lin(MATCH, WRAP, t = 5))
-
-    val fair = label("Todos os títulos têm a mesma chance", 10f, Palette.muted)
-    fair.gravity = Gravity.CENTER
-    panel.addView(fair, lin(MATCH, WRAP, t = 8))
-
-    val resultBox = LinearLayout(this)
-    resultBox.orientation = LinearLayout.VERTICAL
-    resultBox.setPadding(dp(10), dp(12), dp(10), dp(12))
-    resultBox.background = roundRect(
-        mixColor(Palette.card, QUERO_TINT, 0.035f),
-        dp(24).toFloat(),
-        mixColor(Palette.line, QUERO_TINT, 0.22f),
-        dp(1)
-    )
-    panel.addView(resultBox, lin(MATCH, WRAP, t = 14))
-    showQueroResultPlaceholder(resultBox, items.size)
-
-    fun startSpin() {
-        if (wheel.isSpinning) return
-        spinButton.isEnabled = false
-        spinButton.alpha = 0.72f
-        wheel.spin()
+    fun start() {
+        if (stage.isSpinning) return
+        result.removeAllViews()
+        result.background = null
+        result.setPadding(0, 0, 0, 0)
+        button.isEnabled = false
+        button.alpha = 0.6f
+        sv.smoothScrollTo(0, 0)
+        stage.spin()
     }
-    spinButton.setOnClickListener { startSpin() }
-    wheel.setOnClickListener { startSpin() }
-    wheel.onWinner = { picked ->
-        spinButton.isEnabled = true
-        spinButton.alpha = 1f
-        resultBox.removeAllViews()
-        resultBox.addView(
-            buildQueroWinnerResult(picked, items, onOpen) { startSpin() },
-            lin(MATCH, WRAP)
-        )
-        resultBox.riseIn(0L, 12, 420L)
+    button.setOnClickListener { start() }
+    stage.setOnClickListener { start() }
+    stage.onPass = { name.text = it.title }
+    stage.onWinner = { picked ->
+        val g = Genres.byKey(picked.genre)
+        button.isEnabled = true
+        button.alpha = 1f
+        name.text = picked.title
+        name.pop(1.12f)
+        seal.set(g)
+        seal.pop(1.4f)
+        scene.setKey(picked.genre, g.primary, true)
+        result.setPadding(dp(12), dp(14), dp(12), dp(14))
+        result.background = roundRect(Palette.card, dp(26).toFloat(), gold.mid, dp(2))
+        result.addView(buildQueroWinnerResult(picked, items, { d, l -> dialog.dismiss(); onOpen(d, l) }) { start() }, lin(MATCH, WRAP))
+        result.riseIn(150L, 18, 450L)
     }
-    return panel
+    dialog.setContentView(root)
+    dialog.show()
 }
 
-/** A roleta fica visível antes do primeiro giro, sem fingir que já houve um resultado. */
-private fun Context.showQueroResultPlaceholder(box: LinearLayout, count: Int) {
-    val eyebrow = label("RESULTADO DO GIRO", 9f, QUERO_TINT, true)
-    eyebrow.gravity = Gravity.CENTER
-    box.addView(eyebrow, lin(MATCH, WRAP))
+/** Pôsteres em moldura dourada passando em perspectiva; só 5 existem, então cabe qualquer quantidade. */
+private class QueroStage(ctx: Context, private val items: List<Drama>) : FrameLayout(ctx) {
+    var isSpinning = false
+        private set
+    var onPass: ((Drama) -> Unit)? = null
+    var onWinner: ((Drama) -> Unit)? = null
+    private val deck = items.shuffled().toMutableList()
+    private val frames = ArrayList<FrameLayout>()
+    private val covers = ArrayList<CoverView>()
+    private val bound = LongArray(5) { Long.MIN_VALUE }
+    private var pos = 0f
+    private var from = 0
+    private var last = 0
+    private var startTime = 0L
 
-    val badge = FrameLayout(this)
-    badge.background = ovalGradient(
-        mixColor(QUERO_TINT, Palette.card, 0.76f),
-        mixColor(Palette.pink, Palette.card, 0.83f)
-    )
-    badge.addView(IconView(this, "sparkle", QUERO_TINT, 30), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
-    box.addView(badge, lin(dp(70), dp(70), t = 10).apply { gravity = Gravity.CENTER })
+    init {
+        clipChildren = false
+        val gold = Metal.tone(1)
+        for (i in 0 until 5) {
+            val frame = FrameLayout(ctx)
+            frame.background = gradient(gold.hi, gold.lo, ctx.dp(24).toFloat(), android.graphics.drawable.GradientDrawable.Orientation.TL_BR)
+            frame.setPadding(ctx.dp(5), ctx.dp(5), ctx.dp(5), ctx.dp(5))
+            val cover = CoverView(ctx, 20)
+            frame.addView(cover, LayoutParams(MATCH, MATCH))
+            frame.addView(ShineOverlay(ctx, i * 0.19f), LayoutParams(MATCH, MATCH))
+            addView(frame, LayoutParams(ctx.dp(188), ctx.dp(278), Gravity.CENTER))
+            frames.add(frame)
+            covers.add(cover)
+        }
+        place()
+    }
 
-    val title = label("Seu escolhido aparece aqui", 14f, Palette.text, true, true)
-    title.gravity = Gravity.CENTER
-    box.addView(title, lin(MATCH, WRAP, t = 8))
-    val message = label("Gire a roleta para sortear 1 entre $count doramas e ver todos os detalhes.", 10.5f, Palette.muted)
-    message.gravity = Gravity.CENTER
-    message.maxLines = 2
-    box.addView(message, lin(MATCH, WRAP, t = 4))
+    private fun place() {
+        val middle = Math.round(pos)
+        for (offset in -2..2) {
+            val index = middle + offset
+            val slot = Math.floorMod(index, 5)
+            val drama = deck[Math.floorMod(index, deck.size)]
+            if (bound[slot] != drama.id) {
+                bound[slot] = drama.id
+                covers[slot].bind(drama, context.dp(188))
+            }
+            val d = index - pos
+            val far = kotlin.math.abs(d)
+            val frame = frames[slot]
+            frame.translationX = d * context.dp(108)
+            frame.scaleX = (1f - far * 0.2f).coerceAtLeast(0.4f)
+            frame.scaleY = frame.scaleX
+            frame.rotationY = d.coerceIn(-1f, 1f) * -34f
+            frame.alpha = (1.6f - far * 0.6f).coerceIn(0f, 1f)
+            frame.elevation = context.dp(20) - far * context.dp(8)
+        }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val t = ((android.os.SystemClock.uptimeMillis() - startTime) / 5600f).coerceAtMost(1f)
+            val eased = 1f - (1f - t) * (1f - t) * (1f - t) * (1f - t)
+            pos = from + STEPS * eased
+            place()
+            val middle = Math.round(pos)
+            if (middle != last) {
+                last = middle
+                onPass?.invoke(deck[Math.floorMod(middle, deck.size)])
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            }
+            if (t < 1f) postOnAnimation(this) else {
+                isSpinning = false
+                onWinner?.invoke(deck[Math.floorMod(middle, deck.size)])
+            }
+        }
+    }
+
+    fun spin() {
+        if (isSpinning) return
+        from = Math.round(pos)
+        // sorteio uniforme: o escolhido vai para a posição onde o giro termina
+        val target = Math.floorMod(from + STEPS, deck.size)
+        java.util.Collections.swap(deck, target, java.util.Random().nextInt(deck.size))
+        startTime = android.os.SystemClock.uptimeMillis()
+        isSpinning = true
+        postOnAnimation(tick)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(tick)
+        isSpinning = false
+        super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        const val STEPS = 40
+    }
 }
 
 /** Ficha detalhada exibida após a roleta parar. */
@@ -162,8 +228,6 @@ private fun Context.buildQueroWinnerResult(
 
     val title = label(drama.title, 19f, Palette.text, true, true)
     title.gravity = Gravity.CENTER
-    title.maxLines = 2
-    title.ellipsize = TextUtils.TruncateAt.END
     result.addView(title, lin(MATCH, WRAP, t = 9))
     val original = drama.original.trim()
     if (original.isNotEmpty() && !original.equals(drama.title.trim(), ignoreCase = true)) {
@@ -264,258 +328,4 @@ private fun Context.queroMetaCell(caption: String, value: String): View {
     bottom.ellipsize = TextUtils.TruncateAt.END
     cell.addView(bottom, lin(MATCH, WRAP, t = 3))
     return cell
-}
-
-/** Canvas da roleta. O texto de cada fatia usa o mesmo raio e fica centrado no seu setor. */
-private class QueroWheelView(ctx: Context, private val items: List<Drama>) : View(ctx) {
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val arc = RectF()
-    private val icon = IconDrawable("sparkle", Color.WHITE)
-    private var rotation = 0f
-    private var animator: ValueAnimator? = null
-    var isSpinning: Boolean = false
-        private set
-    var onWinner: ((Drama) -> Unit)? = null
-
-    init {
-        isClickable = true
-        isFocusable = true
-        elevation = dp(5).toFloat()
-    }
-
-    private fun px(v: Float): Float = v * density
-
-    fun spin() {
-        if (isSpinning || items.isEmpty()) return
-        val winnerIndex = java.util.Random().nextInt(items.size)
-        val sweep = 360f / items.size
-        val stopAt = -(winnerIndex + 0.5f) * sweep
-        val minimumStop = rotation + 5f * 360f
-        val target = stopAt + 360f * ceil((minimumStop - stopAt) / 360f)
-        isSpinning = true
-        animator = ValueAnimator.ofFloat(rotation, target).apply {
-            duration = 4600L
-            interpolator = DecelerateInterpolator(1.8f)
-            addUpdateListener {
-                rotation = it.animatedValue as Float
-                invalidate()
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                private var cancelled = false
-                override fun onAnimationCancel(animation: Animator) {
-                    cancelled = true
-                }
-                override fun onAnimationEnd(animation: Animator) {
-                    isSpinning = false
-                    if (!cancelled) onWinner?.invoke(items[winnerIndex])
-                }
-            })
-            start()
-        }
-    }
-
-    override fun onDetachedFromWindow() {
-        animator?.cancel()
-        animator = null
-        super.onDetachedFromWindow()
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desired = dp(276)
-        val width = when (MeasureSpec.getMode(widthMeasureSpec)) {
-            MeasureSpec.EXACTLY -> MeasureSpec.getSize(widthMeasureSpec)
-            MeasureSpec.AT_MOST -> min(desired, MeasureSpec.getSize(widthMeasureSpec))
-            else -> desired
-        }
-        val height = when (MeasureSpec.getMode(heightMeasureSpec)) {
-            MeasureSpec.EXACTLY -> MeasureSpec.getSize(heightMeasureSpec)
-            MeasureSpec.AT_MOST -> min(desired, MeasureSpec.getSize(heightMeasureSpec))
-            else -> desired
-        }
-        val size = min(width, height)
-        setMeasuredDimension(size, size)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (items.isEmpty()) return
-        val cx = width / 2f
-        val cy = height / 2f
-        val outer = min(width, height) / 2f - px(2f)
-
-        paint.style = Paint.Style.FILL
-        paint.shader = LinearGradient(
-            cx - outer, cy - outer, cx + outer, cy + outer,
-            intArrayOf(Color.parseColor("#F8D98F"), Color.WHITE, QUERO_TINT, Color.WHITE, Color.parseColor("#F8D98F")),
-            null, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, cy, outer, paint)
-        paint.shader = null
-        paint.color = Color.WHITE
-        canvas.drawCircle(cx, cy, outer - px(5f), paint)
-
-        val radius = outer - px(11f)
-        arc.set(cx - radius, cy - radius, cx + radius, cy + radius)
-        val step = 360f / items.size
-        canvas.save()
-        canvas.rotate(rotation, cx, cy)
-        for (i in items.indices) {
-            paint.style = Paint.Style.FILL
-            paint.color = segmentColor(items[i], i)
-            canvas.drawArc(arc, -90f + i * step, step, true, paint)
-        }
-
-        paint.color = Color.WHITE
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = px(2f)
-        for (i in items.indices) {
-            val a = Math.toRadians((-90f + i * step).toDouble())
-            canvas.drawLine(cx, cy, cx + cos(a).toFloat() * radius, cy + sin(a).toFloat() * radius, paint)
-        }
-
-        for (i in items.indices) {
-            val drama = items[i]
-            val middle = -90f + (i + 0.5f) * step
-            val radians = Math.toRadians(middle.toDouble())
-            val iconRadius = radius * 0.77f
-            val iconX = cx + cos(radians).toFloat() * iconRadius
-            val iconY = cy + sin(radians).toFloat() * iconRadius
-            val iconSize = px(when {
-                items.size <= 9 -> 16f
-                items.size <= 16 -> 12f
-                else -> 9f
-            })
-            drawSymbol(canvas, Genres.byKey(drama.genre).icon, Color.WHITE, iconX, iconY, iconSize)
-
-            val labelRadius = radius * 0.54f
-            val labelX = cx + cos(radians).toFloat() * labelRadius
-            val labelY = cy + sin(radians).toFloat() * labelRadius
-            drawCenteredTitle(canvas, drama.title, labelX, labelY, radius, step)
-        }
-        canvas.restore()
-
-        paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
-        canvas.drawCircle(cx, cy, px(31f), paint)
-        paint.shader = LinearGradient(
-            cx - px(25f), cy - px(25f), cx + px(25f), cy + px(25f),
-            intArrayOf(Palette.pink, QUERO_TINT), null, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, cy, px(27f), paint)
-        paint.shader = null
-        drawSymbol(canvas, "sparkle", Color.WHITE, cx, cy - px(6f), px(16f))
-        paint.color = Color.WHITE
-        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = px(7f)
-        canvas.drawText("GIRAR", cx, cy + px(17f), paint)
-
-        drawPointer(canvas, cx, cy - radius - px(4f))
-        drawRimSparkles(canvas, cx, cy, outer)
-    }
-
-    private fun segmentColor(drama: Drama, index: Int): Int {
-        val base = Genres.byKey(drama.genre).primary
-        return when (index % 3) {
-            0 -> mixColor(base, Color.BLACK, 0.07f)
-            1 -> mixColor(base, Color.WHITE, 0.06f)
-            else -> mixColor(base, Color.BLACK, 0.13f)
-        }
-    }
-
-    private fun drawCenteredTitle(canvas: Canvas, raw: String, x: Float, y: Float, radius: Float, step: Float) {
-        val n = items.size
-        titlePaint.textAlign = Paint.Align.CENTER
-        titlePaint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-        titlePaint.textSize = px(when {
-            n <= 6 -> 9f
-            n <= 9 -> 8f
-            n <= 13 -> 6.8f
-            n <= 20 -> 5.8f
-            else -> 4.8f
-        })
-        titlePaint.color = Color.WHITE
-        titlePaint.setShadowLayer(px(1.4f), 0f, px(1f), Color.argb(210, 50, 28, 54))
-        val labelRadius = radius * 0.54f
-        val width = (2f * labelRadius * sin(Math.toRadians((step / 2f).toDouble())).toFloat() * 0.90f).coerceAtLeast(px(18f))
-        val lines = titleLines(raw, width)
-        val lineHeight = titlePaint.textSize * 1.05f
-        val firstBaseline = y - ((lines.size - 1) * lineHeight / 2f) - (titlePaint.ascent() + titlePaint.descent()) / 2f
-        for ((index, line) in lines.withIndex()) {
-            canvas.drawText(line, x, firstBaseline + index * lineHeight, titlePaint)
-        }
-        titlePaint.clearShadowLayer()
-    }
-
-    private fun titleLines(raw: String, maxWidth: Float): List<String> {
-        val words = raw.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (words.isEmpty()) return listOf("")
-        val first = StringBuilder()
-        val second = StringBuilder()
-        for (word in words) {
-            val target = if (first.isEmpty()) first else if (second.isEmpty()) second else second
-            val candidate = if (target.isEmpty()) word else target.toString() + " " + word
-            if (target === second && second.isNotEmpty() && titlePaint.measureText(candidate) > maxWidth) {
-                second.append(" ").append(word)
-            } else if (titlePaint.measureText(candidate) <= maxWidth || target.isEmpty()) {
-                if (target.isNotEmpty()) target.append(' ')
-                target.append(word)
-            } else if (second.isEmpty()) {
-                second.append(word)
-            } else {
-                second.append(' ').append(word)
-            }
-        }
-        val lines = mutableListOf<String>()
-        if (first.isNotEmpty()) lines.add(TextUtils.ellipsize(first, titlePaint, maxWidth, TextUtils.TruncateAt.END).toString())
-        if (second.isNotEmpty()) lines.add(TextUtils.ellipsize(second, titlePaint, maxWidth, TextUtils.TruncateAt.END).toString())
-        return lines.take(2).ifEmpty { listOf(TextUtils.ellipsize(raw, titlePaint, maxWidth, TextUtils.TruncateAt.END).toString()) }
-    }
-
-    private fun drawSymbol(canvas: Canvas, name: String, color: Int, x: Float, y: Float, size: Float) {
-        icon.name = name
-        icon.color = color
-        val half = (size / 2f).toInt().coerceAtLeast(1)
-        icon.setBounds(-half, -half, half, half)
-        canvas.save()
-        canvas.translate(x, y)
-        icon.draw(canvas)
-        canvas.restore()
-    }
-
-    private fun drawPointer(canvas: Canvas, cx: Float, top: Float) {
-        val r = px(15f)
-        val path = Path().apply {
-            moveTo(cx, top + px(38f))
-            cubicTo(cx - px(5f), top + px(31f), cx - r, top + px(20f), cx - r, top + px(13f))
-            cubicTo(cx - r, top + px(4f), cx - px(8f), top, cx, top)
-            cubicTo(cx + px(8f), top, cx + r, top + px(4f), cx + r, top + px(13f))
-            cubicTo(cx + r, top + px(20f), cx + px(5f), top + px(31f), cx, top + px(38f))
-            close()
-        }
-        paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
-        canvas.drawPath(path, paint)
-        paint.color = Palette.pink
-        canvas.drawPath(path, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = px(2f)
-        paint.color = Color.WHITE
-        canvas.drawPath(path, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
-        canvas.drawCircle(cx, top + px(13f), px(4f), paint)
-    }
-
-    private fun drawRimSparkles(canvas: Canvas, cx: Float, cy: Float, outer: Float) {
-        val specs = listOf(42f to "star", 138f to "blossom", 222f to "heart", 318f to "sparkle")
-        for ((degrees, name) in specs) {
-            val angle = Math.toRadians(degrees.toDouble())
-            val x = cx + cos(angle).toFloat() * (outer - px(2f))
-            val y = cy + sin(angle).toFloat() * (outer - px(2f))
-            drawSymbol(canvas, name, if (name == "heart") Palette.pink else QUERO_TINT, x, y, px(9f))
-        }
-    }
 }

@@ -46,7 +46,9 @@ class MainActivity : AppCompatActivity() {
     private var statusFilter = "all"
     /** "all", "serie" ou "filme". */
     private var kindFilter = "all"
-    private fun anyFilter() = statusFilter != "all" || kindFilter != "all"
+    /** Ano em que terminou de ver: "all", "2026"… ou "sem" (concluído sem data). */
+    private var yearFilter = "all"
+    private fun anyFilter() = statusFilter != "all" || kindFilter != "all" || yearFilter != "all"
     private var genreFilter = "all" // página aberta na Estante: "all" ou o gênero principal
     private var query = ""
     private var sortMode = 0
@@ -680,6 +682,7 @@ class MainActivity : AppCompatActivity() {
             l = l.filter { it.status == statusFilter }
         }
         if (kindFilter != "all") l = l.filter { it.kind == kindFilter }
+        if (yearFilter != "all") l = l.filter { seenYear(it) == yearFilter }
         if (key != "all") l = l.filter { it.genre == key }
         if (query.isNotBlank()) {
             l = l.filter {
@@ -695,6 +698,12 @@ class MainActivity : AppCompatActivity() {
             3 -> l.sortedByDescending { it.year }
             else -> manualOrder(l)
         }
+    }
+
+    private fun seenYear(d: Drama): String = when {
+        d.endDate > 0L -> java.util.Calendar.getInstance().apply { timeInMillis = d.endDate }.get(java.util.Calendar.YEAR).toString()
+        d.status == "concluido" -> "sem"
+        else -> ""
     }
 
     private fun filtered(): List<Drama> = filteredFor(genreFilter)
@@ -713,6 +722,8 @@ class MainActivity : AppCompatActivity() {
         if (statusFilter == "fav") parts.add("Favoritos")
         else if (statusFilter != "all") parts.add(Statuses.byKey(statusFilter).label)
         if (kindFilter != "all") parts.add(if (kindFilter == "filme") "Filmes" else "Séries")
+        if (yearFilter == "sem") parts.add("Sem data")
+        else if (yearFilter != "all") parts.add("Vi em " + yearFilter)
         if (key != "all") parts.add(Genres.byKey(key).label)
         if (query.isNotBlank()) parts.add("Busca")
         return if (parts.isEmpty()) "Todos" else parts.joinToString(" · ")
@@ -1156,6 +1167,20 @@ class MainActivity : AppCompatActivity() {
         }, lin(MATCH, WRAP, t = 6))
 
 
+        // ano em que viu (pela data "Terminei em")
+        val seen = shelfAll().map { seenYear(it) }.filter { it.isNotEmpty() }.toSet()
+        if (seen.isNotEmpty() || yearFilter != "all") {
+            val yearOpts = ArrayList<Opt>()
+            yearOpts.add(Opt("all", "Qualquer ano", Palette.pink, "sparkle"))
+            for (y in seen.filter { it != "sem" }.sortedDescending()) yearOpts.add(Opt(y, "Vi em " + y, QUERO_TINT, "check"))
+            if ("sem" in seen) yearOpts.add(Opt("sem", "Sem data", QUERO_TINT, "bookmark"))
+            fp.addView(chipScroller(yearOpts, yearFilter) {
+                yearFilter = it
+                refreshList()
+                updateClear()
+            }, lin(MATCH, WRAP, t = 6))
+        }
+
         // gênero principal: os chips e o deslize para o lado andam juntos
         val genreOpts = ArrayList<Opt>()
         for (k in shelfKeys) {
@@ -1266,6 +1291,7 @@ class MainActivity : AppCompatActivity() {
         clr.setOnClickListener {
             statusFilter = "all"
             kindFilter = "all"
+            yearFilter = "all"
             showTab(1, false)
         }
         clearPill = clr
